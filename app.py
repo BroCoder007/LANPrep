@@ -21,13 +21,13 @@ import engine
 import network
 import pipeline
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 ROOT = Path(__file__).resolve().parent
-DATA = (
-    Path(os.environ.get("LOCALAPPDATA", Path.home() / "Documents"))
-    / "LANPrep"
-    / "Examples"
-)
+if sys.platform == "darwin":
+    USER_DATA = Path.home() / "Library/Application Support"
+else:
+    USER_DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+DATA = Path(os.environ.get("LOCALAPPDATA", USER_DATA)) / "LANPrep" / "Examples"
 DIALOGS = queue.Queue()
 
 
@@ -50,6 +50,22 @@ def sample():
         output = DATA / f"cleaned-{n}.csv"
         n += 1
     return text.replace("output: cleaned.csv", "output: " + output.name)
+
+
+def ml_examples():
+    recipes = {}
+    for field, filename in (("training", "train.yaml"), ("prediction", "predict.yaml")):
+        path = ROOT / "examples" / filename
+        cfg = pipeline.load_yaml(path.read_text(encoding="utf8"))
+        out = Path(cfg["output"])
+        n = 1
+        while (DATA / cfg["output"]).exists() or (
+            DATA / (cfg["output"] + ".checkpoint.json")
+        ).exists():
+            n += 1
+            cfg["output"] = f"{out.stem}-{n}{out.suffix}"
+        recipes[field] = dump(cfg)
+    return recipes
 
 
 def dump(cfg):
@@ -82,7 +98,16 @@ def dialog(kind):
 
 
 def pick(kind, data):
-    if kind not in ("directory", "folder", "save", "output", "input", "yaml"):
+    if kind not in (
+        "directory",
+        "folder",
+        "save",
+        "output",
+        "input",
+        "yaml",
+        "model",
+        "resume",
+    ):
         raise ValueError("Unknown dialog type")
     answer = queue.Queue()
     DIALOGS.put((kind, answer))
@@ -93,7 +118,7 @@ def pick(kind, data):
         return dict(path="")
     path = Path(selected)
     if kind == "directory":
-        path = path / "processed"
+        path = path / ("trained" if data.get("suffix") == "trained" else "processed")
     result = dict(path=str(path), base=str(path.parent))
     if kind == "yaml":
         if path.stat().st_size > 262144:
@@ -103,14 +128,18 @@ def pick(kind, data):
         text = data["yaml"]
         if data.get("base") and Path(data["base"]) != path.parent:
             cfg = pipeline.load_yaml(text)
-            for field in ("input", "output"):
+            fields = ["input", "output", "resume"]
+            if cfg.get("format") == "predict":
+                fields.append("model")
+            for field in fields:
                 if isinstance(cfg.get(field), str):
                     cfg[field] = str(Path(data["base"]) / Path(cfg[field]).expanduser())
             text = dump(cfg)
         path.write_text(text, encoding="utf8")
     elif "yaml" in data:
         cfg = pipeline.load_yaml(data["yaml"])
-        cfg["input" if kind in ("input", "folder") else "output"] = str(path)
+        field = {"folder": "input", "directory": "output"}.get(kind, kind)
+        cfg[field] = str(path)
         result["yaml"] = dump(cfg)
     return result
 
@@ -133,6 +162,7 @@ class Desktop:
                 interfaces=network.interfaces(),
                 sample=sample(),
                 base=str(DATA),
+                **ml_examples(),
             )
         if action == "state":
             return self.session.snapshot()
@@ -256,6 +286,9 @@ def launch(url):
             if edge.is_file():
                 subprocess.Popen([str(edge), "--app=" + url, "--window-size=1240,900"])
                 return
+    if sys.platform == "darwin":
+        subprocess.Popen(["/usr/bin/open", url])
+        return
     if not webbrowser.open(url):
         raise RuntimeError("No web browser available")
 

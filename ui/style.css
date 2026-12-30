@@ -197,3 +197,53 @@ progress::-webkit-progress-value {background:#11987b;border-radius:12px}
 @media(prefers-reduced-motion:reduce) {
   * {transition:none!important}
 }
+/* The pipeline kind and training controls are mirrored in the YAML editor. */
+.tasks {margin:14px 0 0;padding:4px}
+.tasks button {min-height:36px;gap:7px;font-size:14px}
+.tasks button[aria-pressed=true] {color:var(--accent)}
+.tasks svg {width:17px;height:17px}
+.train-controls {display:grid;grid-template-columns:2fr 1.3fr 1fr;gap:14px;margin:15px 0 8px}
+.train-controls label {font-size:13px;min-width:0}
+.train-controls input:not([type=checkbox]), .train-controls select {
+  margin-top:5px;width:100%;min-width:0;display:block;background:#fff;border:1px solid #c7d5d0;
+  color:var(--text);font:inherit;font-weight:400;height:37px;padding:7px 9px;border-radius:7px
+}
+.train-controls :disabled {opacity:.65}
+.train-controls select:focus-visible {outline:3px solid #62cdb6;outline-offset:2px}
+#train-note {margin-bottom:14px}
+#predict-options {display:flex;align-items:center;gap:18px;margin:16px 0;justify-content:space-between}
+#checkpoint-picker {margin:6px 0 -6px;flex-wrap:wrap;gap:2px}
+#checkpoint-picker small {font-size:12px}
+#record-label {font:inherit;color:inherit;letter-spacing:normal}
+#result .actions {gap:10px;flex-wrap:wrap}
+#use-model {min-height:0}
+#learning .row,#evaluation .row {flex-wrap:wrap}
+#epoch {font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.loss-key {display:flex;flex-wrap:wrap;gap:10px 24px;font-size:13px;color:var(--muted);margin:16px 0}
+.loss-key span {display:inline-flex;align-items:center;gap:7px}
+.loss-key span:before {content:"";width:16px;height:3px;border-radius:2px;background:#007867}
+.loss-key span+span:before {background:#bd631e}
+.loss-key strong {color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+#loss-chart>svg {width:100%;height:auto;display:block}
+#loss-chart text {fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+#loss-chart small {padding:24px 12px;text-align:center;background:#f5f8f7;border-radius:10px}
+#best-epoch:not(:empty) {margin-top:14px}
+#scores {margin:16px 0 12px}
+#scores>div {padding:10px 0;border-bottom:1px solid #edf1ef;color:#526665}
+#scores strong {font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+#scores>div:first-child {background:#e4f7f0;color:var(--accent);border-radius:9px;padding:11px 13px;font-weight:600}
+#scores>div:first-child strong {font-size:22px;color:inherit;letter-spacing:-.5px}
+#evaluation .badge::before {display:none}
+@media(max-width:1024px){
+  .train-controls {gap:8px;grid-template-columns:1.8fr 1fr .9fr}
+  .tasks button {gap:5px;font-size:13px}
+}
+@media(max-width:610px),(min-width:811px) and (max-width:895px) {
+  .tasks button {flex-direction:column;font-size:12px;padding-inline:3px}
+  .train-controls {grid-template-columns:1fr 1fr}
+  .train-controls label:first-child {grid-column:1/-1}
+  #predict-options {flex-wrap:wrap;gap:9px}
+}
+@media(max-width:380px) {
+  .tasks button {font-size:11px}
+}

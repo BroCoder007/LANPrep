@@ -2,6 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const all = (selector) => Array.from(document.querySelectorAll(selector));
 const icons = {
+  trend:"M3 3v18h18M6 15l5-5 4 3 6-8m-5 0h5v5",
+  target:"M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12M12 11v2",
+  box:"M12 2 3 7v10l9 5 9-5V7L12 2Zm0 10L3 7m9 5 9-5m-9 5v10M7.5 4.5l9 5",
   refresh:"M4 10a8 8 0 0 1 14-3l2 2M20 4v5h-5M20 14a8 8 0 0 1-14 3l-2-2M4 20v-5h5",
   host:"M3 3h18v7H3zM3 14h18v7H3zM6.5 6.5h1m-1 11h1",
   plug:"m14 8 5-5m-2 9 5-5M5 15l8-8 5 5-8 8H5v-5Zm0 4-3 3",
@@ -126,12 +129,65 @@ function show(page) {
 for (const id of ["host","worker","monitor"]) $(id+"-tab").onclick = () => show(id);
 
 function format() {
-  const match = yaml.value.match(/^format:\s*["']?(csv|jsonl|text|images)\b/m);
+  const match = yaml.value.match(/^format:\s*["']?(csv|jsonl|text|images|train|predict)\b/m);
   if (match) return match[1];
   const input = yaml.value.match(/^input:\s*(.*)$/m)?.[1] || "";
   if (/\.jsonl\b/i.test(input)) return "jsonl";
   if (/\.txt\b/i.test(input)) return "text";
   return "csv";
+}
+function taskType() {
+  return ["train","predict"].includes(format()) ? format() : "prepare";
+}
+function readScalar(key) {
+  // Keep the editor authoritative. These shortcuts only edit simple block scalars.
+  const hits = [...yaml.value.matchAll(new RegExp("^" + key + ":[ \\t]*(.*)$","gm"))];
+  if (hits.length !== 1) return null;
+  const source = hits[0][1].trim();
+  if (/^"[^"]*"$/.test(source)) {
+    try { return JSON.parse(source); } catch { return null; }
+  }
+  if (/^'[^']*'$/.test(source)) return source.slice(1,-1);
+  if (!source || /^[>&*!|[{]/.test(source) || source.includes("#")) return null;
+  return source;
+}
+function setScalar(key, value) {
+  const text = key + ": " + (typeof value === "number" || ["linear","logistic"].includes(value)
+    ? value : JSON.stringify(value));
+  const re = new RegExp("^" + key + ":.*$","m");
+  yaml.value = re.test(yaml.value) ? yaml.value.replace(re, () => text) : yaml.value.trimEnd() + "\n" + text + "\n";
+}
+function syncTraining() {
+  const algorithm = readScalar("model"), target = readScalar("target"), epochs = readScalar("epochs");
+  const enabled = ["linear","logistic"].includes(algorithm) && !!target && /^\d+$/.test(epochs);
+  $("train-note").textContent = !enabled ? "Edit the model, target or epochs directly in the YAML below." :
+    algorithm === "linear" ? "Predict a numeric value. Set the feature columns in the YAML below." :
+    "Predict one of two classes. Set the feature columns in the YAML below.";
+  for (const [id,value] of Object.entries({algorithm,target,epochs})) {
+    $(id).disabled = !enabled;
+    if ($(id).value !== value) $(id).value = value || "";
+  }
+}
+$("epochs").max = 1000;
+for (const id of ["algorithm","target","epochs"]) {
+  $(id).onchange = function() {
+    if (this.disabled) return;
+    if (!this.value.trim() || !this.checkValidity()) {
+      syncTraining();
+      alertUser(id === "epochs" ? "Choose an epoch limit from 1 to 1,000." : "Enter a target column.");
+      return;
+    }
+    alertUser("");
+    if (id === "algorithm") {
+      setScalar("model", this.value);
+      if (readScalar("input") === "training.csv") {
+        if (this.value === "linear" && readScalar("target")==="label") setScalar("target","score");
+        if (this.value === "logistic" && readScalar("target")==="score") setScalar("target","label");
+      }
+    } else setScalar(id, id === "epochs" ? Number(this.value) : this.value);
+    dirty = true;
+    drawCode();
+  };
 }
 function align() {
   const code = $("highlight");
@@ -142,7 +198,12 @@ function align() {
   code.scrollLeft = yaml.scrollLeft;
 }
 function drawCode() {
-  const kind = format();
+  const kind = format(), task = taskType();
+  all("[data-task]").forEach(btn => btn.setAttribute("aria-pressed", btn.dataset.task === task));
+  $("formats").hidden = task !== "prepare";
+  $("train-options").hidden = $("checkpoint-picker").hidden = task !== "train";
+  $("predict-options").hidden = task !== "predict";
+  if (task === "train") syncTraining();
   all("[data-type]").forEach(btn => btn.setAttribute("aria-pressed", btn.dataset.type === kind));
   $("network-note").hidden = !/^network:/m.test(yaml.value);
   $("image-note").hidden = kind !== "images";
@@ -191,11 +252,20 @@ for (const btn of all("[data-type]")) btn.onclick = () => action(btn, async () =
   const kind = btn.dataset.type;
   loadCode("format: " + kind + "\n" + template[kind], info.base);
 });
+async function loadStarter(task) {
+  info = await api("info");
+  const text = {prepare:info.sample, train:info.training, predict:info.prediction}[task];
+  if (!text) throw new Error("Sample unavailable. Check your LANPrep version.");
+  loadCode(text, info.base);
+}
+for (const btn of all("[data-task]")) btn.onclick = () => action(btn, async () => {
+  if (btn.dataset.task === taskType() || !await replaceOK()) return;
+  await loadStarter(btn.dataset.task);
+});
 on("sample",async () => {
   if (!await replaceOK()) return;
-  info = await api("info");
-  loadCode(info.sample,info.base);
-  toast("Sample loaded. Start the job to process it.");
+  await loadStarter(taskType());
+  toast(taskType() === "predict" ? "Prediction template loaded. Choose a saved model." : "Sample loaded. Start the job to run it.");
 });
 on("import",async () => {
   if (!await replaceOK()) return;
@@ -208,10 +278,23 @@ on("save",async () => {
   dirty = false;
   toast("YAML saved.");
 });
-for (const key of ["input","output"]) on(key, async () => {
-  const kind = format() === "images" ? (key === "input" ? "folder" : "directory") : key;
-  const data = await api("pick",{kind,yaml:yaml.value,currentYamlBase:base});
+for (const key of ["input","output","model","checkpoint"]) on(key, async () => {
+  let kind = key;
+  if (format() === "images") kind = key === "input" ? "folder" : "directory";
+  if (format() === "train" && key === "output") kind = "directory";
+  if (key === "checkpoint") kind = "resume";
+  const data = await api("pick",{kind,yaml:yaml.value,currentYamlBase:base,suffix:format()==="train" ? "trained" : "processed"});
   if (data.path) loadCode(data.yaml,base,true);
+});
+on("use-model", async () => {
+  if (!await replaceOK()) return;
+  await loadStarter("predict");
+  if (state.input) setScalar("input",state.input);
+  setScalar("model",state.output.replace(/[\\/]$/,"") + "/model.json");
+  dirty = true;
+  drawCode();
+  show("host");
+  toast("Model loaded. Choose your input CSV or use the training data.");
 });
 on("validate",async () => {
   try {
@@ -339,7 +422,8 @@ function paintDevices(s) {
     const row = document.createElement("div");
     row.className = "row";
     const left = document.createElement("div"), right = document.createElement("div");
-    const title = worker(s) ? p.ip : p.name + (running(s) && !p.active ? " · Inactive" : "");
+    const os = p.system === "Darwin" ? "macOS" : p.system;
+    const title = worker(s) ? p.ip : p.name + (os ? " · " + os : "") + (running(s) && !p.active ? " · Inactive" : "");
     left.append(make("span",title),make("small",(worker(s) ? "" : p.ip + " · ") + p.via + (p.mbps ? " · " + p.mbps + " Mbps probe" : "")));
     if (worker(s)) {
       if (!i) right.append(make("small","Selected path"));
@@ -349,6 +433,125 @@ function paintDevices(s) {
     row.append(left,right);
     return row;
   }));
+}
+function score(value) {
+  return Number.isFinite(value) ? Number(value.toPrecision(4)).toLocaleString(undefined,{maximumSignificantDigits:4}) : "—";
+}
+function evaluation(report) {
+  const scores = report.metrics;
+  $("model-type").textContent = report.model === "linear" ? "Regression" : "Classification";
+  const labels = {
+    accuracy:"Accuracy",precision:"Precision",recall:"Recall",f1:"F1 score",log_loss:"Log loss",
+    rmse:"Root mean square error",mae:"Mean absolute error",r2:"R²"
+  };
+  const rows = [];
+  for (const [key,label] of Object.entries(labels)) {
+    if (!(key in scores)) continue;
+    const row = document.createElement("div");
+    row.className="row";
+    const value = scores[key];
+    const metric = key === "accuracy" && Number.isFinite(value) ? value.toLocaleString(undefined,{style:"percent",maximumFractionDigits:2}) : score(value);
+    row.append(make("span",label),make("strong",metric));
+    rows.push(row);
+  }
+  $("scores").replaceChildren(...rows);
+  $("split").textContent = report.split ? ["train","validation","test"].map(k => Number(report.split[k]).toLocaleString() + " " + k).join(" · ") : "";
+}
+
+const chart = $("loss-chart");
+function svgNode(type, attrs, parent, text) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", type);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  if (text!=null) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+let plotKey;
+function plot(progress, best) {
+  const series = (progress.history || []).filter(d => Number.isFinite(d.validation_loss) && Number.isFinite(d.train_loss));
+  const last = series.at(-1);
+  const w = chart.clientWidth;
+  if (!w) return;
+  const key = [w,series.length,best,last?.train_loss,last?.validation_loss,last?.epoch].join(":");
+  if (key===plotKey) return;
+  plotKey = key;
+  chart.replaceChildren();
+  if (!series.length) {
+    chart.append(make("small","The first epoch will appear here once validation finishes."));
+    return;
+  }
+  const h = w < 390 ? 150 : 188, left = 62, right = w-18, top = 12, bottom = h-27;
+  const root = svgNode("svg",{viewBox:"0 0 "+w+" "+h,role:"img","aria-label":"Training and validation loss over "+series.length+" epochs"},chart);
+  const max = Math.max(1e-10,...series.flatMap(d=>[d.train_loss,d.validation_loss]));
+  const x = i => left + (right-left) * i / Math.max(1,series.length-1);
+  const y = loss => bottom - loss/max * (bottom-top);
+  for (let i=0;i<=4;i++) {
+    const tick = max*i/4;
+    svgNode("line",{x1:left,x2:right,y1:y(tick),y2:y(tick),stroke:"#e3ebe8"},root);
+    const text = tick>9999 || (tick>0 && tick<.001) ? tick.toExponential(1) : Number(tick.toPrecision(3)).toString();
+    svgNode("text",{x:left-10,y:y(tick)+4,"text-anchor":"end"},root,text);
+  }
+  const ticks = Math.min(series.length,w < 400 ? 4 : 6);
+  for (let n=0;n<ticks;n++) {
+    const i = Math.round((series.length-1)*n/Math.max(1,ticks-1));
+    svgNode("text",{x:x(i),y:h-6,"text-anchor":"middle"},root,series[i].epoch);
+  }
+  const colors = ["#007867","#bd631e"];
+  for (const [k,field] of ["train_loss","validation_loss"].entries()) {
+    const points = series.map((d,i) => x(i).toFixed(1)+","+y(d[field]).toFixed(1)).join(" ");
+    svgNode("polyline",{points,stroke:colors[k],"stroke-width":2.5,"stroke-linejoin":"round",fill:"none"},root);
+    svgNode("circle",{cx:x(series.length-1),cy:y(last[field]),r:3.5,fill:colors[k]},root);
+  }
+  const marker = series.findIndex(d=>d.epoch===best);
+  if (marker >= 0) svgNode("circle",{cx:x(marker),cy:y(series[marker].validation_loss),r:4,stroke:colors[1],"stroke-width":2,fill:"white"},root);
+  for (let i=0;i<series.length;i++) {
+    const l = i === 0 ? left : (x(i-1)+x(i))/2;
+    const r = i === series.length-1 ? right+8 : (x(i)+x(i+1))/2;
+    const area = svgNode("rect",{x:l,y:0,width:r-l,height:bottom+6,fill:"transparent"},root);
+    const d = series[i];
+    svgNode("title",{},area,"Epoch "+d.epoch+"\nTraining loss  "+score(d.train_loss)+"\nValidation loss  "+score(d.validation_loss));
+  }
+}
+new ResizeObserver(() => {
+  if (!$("learning").hidden) plot(state.progress || {},state.report?.best_epoch);
+}).observe(chart);
+
+function metrics(s) {
+  const p = s.progress || {}, r = s.report || {};
+  const train = s.format === "train" || !!r.metrics || p.stage === "Training";
+  const predicting = s.format === "predict" || p.stage === "Predicting";
+  const trained = train && s.status === "complete" && s.role === "host";
+  const epoch = p.epoch || 0, limit = p.epochs;
+  $("learning").hidden = !train || !limit;
+  $("evaluation").hidden = !trained || !r.metrics;
+  $("use-model").hidden = !trained;
+  $("record-label").textContent = train ? "Rows processed" : "Input records";
+  if (trained) $("written").textContent = "Model and evaluation saved";
+  if (predicting) $("written").textContent = s.written.toLocaleString()+" predictions written";
+  if (train && !worker(s)) {
+    $("job-title").textContent = "Model training";
+    if (p.stage && s.status==="running" && !s.waiting) $("message").textContent = p.stage + (limit && epoch ? " · Epoch " + epoch + " of " + limit : "");
+    if (limit) {
+      $("progress").max=limit;
+      $("progress").value=trained ? limit : epoch;
+      $("progress").setAttribute("aria-label","Epoch progress");
+    }
+  } else {
+    $("progress").setAttribute("aria-label","Batches completed");
+    if (predicting && !worker(s)) $("job-title").textContent = "Prediction job";
+  }
+  if (!$("learning").hidden) {
+    $("epoch").textContent = "Epoch " + epoch + " of " + limit;
+    $("train-loss").textContent = score(p.train_loss);
+    $("val-loss").textContent = score(p.validation_loss);
+    const footer = [];
+    if (r.best_epoch) footer.push("Best epoch " + r.best_epoch);
+    if (p.trials>1) footer.push(p.trials+" learning rates");
+    if (r.learning_rate ?? p.learning_rate) footer.push("Learning rate " + (r.learning_rate ?? p.learning_rate));
+    $("best-epoch").textContent = footer.join(" · ");
+    plot(p,r.best_epoch);
+  }
+  if (!$("evaluation").hidden) evaluation(r);
 }
 function paint(s) {
   const open = running(s), host = !worker(s);
@@ -389,6 +592,7 @@ function paint(s) {
   if ($("events").firstChild?.textContent !== s.events[0]) {
     $("events").replaceChildren(...s.events.map(event => make("p",event)));
   }
+  metrics(s);
   paintDevices(s);
 }
 let request = 0;

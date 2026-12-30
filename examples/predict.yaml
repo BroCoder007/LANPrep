@@ -1,0 +1,4 @@
+format: predict
+input: training.csv
+model: trained/model.json
+output: predictions.csv

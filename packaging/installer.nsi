@@ -3,12 +3,12 @@ RequestExecutionLevel user
 Name "LANPrep"
 OutFile "..\dist\LANPrep-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\LANPrep"
-BrandingText "LANPrep 1.0.0"
+BrandingText "LANPrep 1.1.0"
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey "ProductName" "LANPrep"
-VIAddVersionKey "ProductVersion" "1.0.0"
-VIAddVersionKey "FileVersion" "1.0.0"
+VIAddVersionKey "ProductVersion" "1.1.0"
+VIAddVersionKey "FileVersion" "1.1.0"
 VIAddVersionKey "FileDescription" "LANPrep for Windows x64"
 VIAddVersionKey "LegalCopyright" "LANPrep contributors"
 !include "MUI2.nsh"
@@ -42,7 +42,7 @@ Section
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "LANPrep"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "LANPrep"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\LANPrep.exe"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://brocoder007.github.io/LANPrep/"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1

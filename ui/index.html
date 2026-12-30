@@ -26,7 +26,7 @@
   <div id="notice" role="alert" hidden><i data-icon="warning"></i><div id="notice-text"></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-icon="close"></i></button></div>
   <section id="host">
     <div class="title">
-      <div><h1>New job</h1><p>Prepare data on this computer or share the work across your network.</p></div>
+      <div><h1>New job</h1><p>Prepare data, train a model or make predictions across your devices.</p></div>
       <button id="sample" class="secondary"><i data-icon="flask"></i>Load sample</button>
     </div>
     <div class="grid">
@@ -38,11 +38,33 @@
             <button id="save" class="ghost"><i data-icon="save"></i>Save YAML</button>
           </div>
         </div>
+        <div class="modes tasks" role="group" aria-label="Job type">
+          <button data-task="prepare" aria-pressed="true"><i data-icon="layers"></i>Prepare data</button>
+          <button data-task="train" aria-pressed="false"><i data-icon="trend"></i>Train model</button>
+          <button data-task="predict" aria-pressed="false"><i data-icon="target"></i>Predict</button>
+        </div>
         <div id="formats" aria-label="Starter templates" class="formats">
           <button data-type="csv"><i data-icon="table"></i>CSV</button>
           <button data-type="jsonl"><i data-icon="code"></i>JSONL</button>
           <button data-type="text"><i data-icon="text"></i>Text</button>
           <button data-type="images"><i data-icon="image"></i>Images</button>
+        </div>
+        <div id="train-options" hidden>
+          <div class="train-controls">
+            <label>Model
+              <select id="algorithm">
+                <option value="logistic">Logistic · Classification</option>
+                <option value="linear">Linear · Regression</option>
+              </select>
+            </label>
+            <label>Target column<input id="target" autocomplete="off"></label>
+            <label>Epoch limit<input type="number" id="epochs" min="1" step="1"></label>
+          </div>
+          <small id="train-note"></small>
+        </div>
+        <div id="predict-options" hidden>
+          <small>Choose a CSV with the same feature columns used to train your model.</small>
+          <button class="secondary" id="model"><i data-icon="box"></i>Choose model</button>
         </div>
         <div class="source">
           <div class="row toolbar">
@@ -59,6 +81,10 @@
           </div>
         </div>
         <small id="image-note" hidden>Choose an output parent folder. LANPrep adds a new “processed” folder inside it.</small>
+        <div class="row" id="checkpoint-picker" hidden>
+          <small>Choose output creates a “trained” folder inside the selected folder.</small>
+          <button class="ghost" id="checkpoint"><i data-icon="refresh"></i>Load checkpoint</button>
+        </div>
         <div class="base"><i data-icon="folder"></i><span id="base" dir="auto"></span></div>
         <div class="row validate">
           <span id="valid-text" role="status">Check paths and steps before running.</span>
@@ -107,7 +133,7 @@
           <li>Start the job and choose <strong>Copy key</strong> on the activity screen.</li>
           <li>Share the key privately and paste it here. Keep LANPrep open while the job runs.</li>
         </ol>
-        <div class="pad"><small>Anyone with the key can receive batches and submit results. Only join jobs you trust.</small></div>
+        <div class="pad"><small>Run the same LANPrep version on Windows, macOS and Linux. Anyone with the key can receive batches and submit results. Only join jobs you trust.</small></div>
       </section>
     </div>
   </section>
@@ -123,7 +149,7 @@
           <div class="row"><h2><i data-icon="activity"></i>Progress</h2><span id="status" class="badge"></span></div>
           <div class="metrics">
             <div><span id="batches">0</span>Batches</div>
-            <div><span id="records">0</span>Input records</div>
+            <div><span id="records">0</span><span id="record-label">Input records</span></div>
             <div><span id="elapsed">0:00</span>Elapsed</div>
           </div>
           <progress aria-label="Batches completed" id="progress"></progress>
@@ -131,8 +157,20 @@
           <div id="result" hidden>
             <h3 id="written"></h3>
             <p id="destination"></p>
-            <button id="reveal" class="secondary"><i data-icon="folder"></i>Open output folder</button>
+            <div class="actions">
+              <button id="reveal" class="secondary"><i data-icon="folder"></i>Open output folder</button>
+              <button id="use-model" class="primary" hidden><i data-icon="target"></i>Use model</button>
+            </div>
           </div>
+        </section>
+        <section class="card" id="learning" hidden>
+          <div class="row">
+            <h2><i data-icon="trend"></i>Learning curve</h2>
+            <span id="epoch"></span>
+          </div>
+          <div class="loss-key"><span>Training loss <strong id="train-loss"></strong></span><span>Validation loss <strong id="val-loss"></strong></span></div>
+          <div id="loss-chart"></div>
+          <small id="best-epoch"></small>
         </section>
         <section class="card">
           <div class="row"><h2><i data-icon="network"></i><span id="table-title">Workers</span></h2><span id="count"></span></div>
@@ -140,6 +178,11 @@
         </section>
       </div>
       <div class="stack">
+        <section class="card" id="evaluation" hidden>
+          <div class="row"><h2><i data-icon="target"></i>Test results</h2><span id="model-type" class="badge"></span></div>
+          <div id="scores"></div>
+          <small id="split"></small>
+        </section>
         <section class="card setup" id="pair">
           <div class="banner"><h2>Pair workers</h2><img src="/mesh.svg" alt=""></div>
           <div class="pad">

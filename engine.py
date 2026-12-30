@@ -3,6 +3,7 @@
 import contextlib
 import ipaddress
 import os
+import platform
 import secrets
 import socket
 import tempfile
@@ -11,18 +12,27 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import training
 import yaml
 
 import network as net
 import pipeline
 
+SYSTEM = platform.system()
+CAPABILITIES = ["prepare-1", "training-1"]
+
 
 def prepare(text, base, options):
     cfg = pipeline.load_yaml(text)
     overrides = cfg.pop("network", {})
-    if not isinstance(overrides, dict) or set(overrides) - {"mode", "local", "ips"}:
-        raise ValueError("network accepts mode, local and ips.")
-    opts = dict(mode="auto", local=True, ips=["127.0.0.1"])
+    if not isinstance(overrides, dict) or set(overrides) - {
+        "mode",
+        "local",
+        "ips",
+        "min_workers",
+    }:
+        raise ValueError("network accepts mode, local, ips and min_workers.")
+    opts = dict(mode="auto", local=True, ips=["127.0.0.1"], min_workers=0)
     opts.update(options)
     opts.update(overrides)
     if (
@@ -30,6 +40,8 @@ def prepare(text, base, options):
         or type(opts["local"]) is not bool
     ):
         raise ValueError("Choose auto, ring or direct and a boolean value for local.")
+    if type(opts["min_workers"]) is not int or not 0 <= opts["min_workers"] <= 64:
+        raise ValueError("min_workers must be between 0 and 64.")
     ips = opts["ips"]
     if (
         not isinstance(ips, list)
@@ -38,6 +50,8 @@ def prepare(text, base, options):
     ):
         raise ValueError("Select at least one available IPv4 address.")
     opts["ips"] = list(dict.fromkeys(ips))
+    if cfg.get("format") in ("train", "predict"):
+        return training.Training(cfg, Path(base)), opts
     return pipeline.Pipeline(
         yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), Path(base)
     ), opts
@@ -129,7 +143,94 @@ class Coordinator(Session):
         self.ready = threading.Event()
         self.resume = threading.Event()
         self.closed = False
-        self.update(key=self.key.hex(), addresses=opts["ips"], output=str(spec.output))
+        self.iterative = spec.format in ("train", "predict")
+        self.paused = False
+        self.round_start = 0
+        self.min_workers = opts.get("min_workers", 0)
+        self.turns = set()
+        self.update(
+            key=self.key.hex(),
+            addresses=opts["ips"],
+            output=str(spec.output),
+            format=spec.format,
+            input=str(spec.input),
+            progress={},
+            report={},
+        )
+
+    def snapshot(self):
+        state = super().snapshot()
+        if self.iterative:
+            state.update(progress=self.spec.progress, report=self.spec.report)
+        return state
+
+    def results(self):
+        for i in range(self.round_start, self.state["assigned"]):
+            path = self.folder / str(i)
+            yield net.decode(path.read_bytes())
+            path.unlink()
+
+    def run_rounds(self, rounds):
+        while True:
+            while not self.ready.wait(0.05):
+                if self.stop.is_set():
+                    return
+            with self.lock:
+                self.paused = True
+                if self.failure:
+                    raise self.failure
+                if self.stop.is_set():
+                    return
+                if not self.iterative or self.spec.progress.get("stage") in (
+                    "Predicting",
+                    "Evaluating",
+                ):
+                    self.update(status="merging", message="Writing output in order")
+                    self.log("Finishing results")
+            if not self.iterative:
+                return self.spec.merge(self.results())
+            try:
+                tasks = rounds.send(self.results())
+            except StopIteration as end:
+                return end.value
+            with self.lock:
+                self.ready.clear()
+                self.round_start = self.state["assigned"]
+                self.turns.clear()
+                self.eof = False
+                self.source = iter(tasks)
+                self.paused = False
+                self.update(
+                    status="running", message=self.spec.progress["stage"], total=0
+                )
+
+    def wait_for_group(self):
+        if self.min_workers:
+            while not self.stop.is_set() and not self.resume.is_set():
+                with self.lock:
+                    n = sum(
+                        time.monotonic() - p["seen"] < 12 for p in self.peers.values()
+                    )
+                    if n >= self.min_workers:
+                        break
+                    self.update(
+                        waiting=True,
+                        message=f"Waiting for remote workers ({n} of {self.min_workers})",
+                    )
+                self.resume.wait(0.1)
+            with self.lock:
+                self.min_workers = 0
+                self.update(waiting=False, message="Accepting workers")
+            return
+        if self.opts["local"] and any(ip != "127.0.0.1" for ip in self.opts["ips"]):
+            self.update(
+                waiting=True,
+                message="Waiting up to 30 seconds for the first worker before starting locally.",
+            )
+            for _ in range(150):
+                if self.resume.wait(0.2) or self.stop.is_set() or self.ready.is_set():
+                    break
+            self.update(waiting=False, message="Accepting workers")
 
     def run(self):
         self.log("Starting coordinator")
@@ -138,51 +239,37 @@ class Coordinator(Session):
             net.listen(self.opts["ips"], self.key, net.HOST, self.request, self.log),
         ):
             self.folder = Path(folder)
-            self.source = iter(self.spec.batches())
-            with self.lock:
-                self.update(status="running", message="Accepting workers")
-            self.log("Listening on " + ", ".join(self.opts["ips"]))
-            if self.opts["local"]:
-                if any(ip != "127.0.0.1" for ip in self.opts["ips"]):
-                    self.update(
-                        waiting=True,
-                        message="Waiting up to 30 seconds for the first worker before starting locally.",
-                    )
-                    for _ in range(150):
-                        if (
-                            self.resume.wait(0.2)
-                            or self.stop.is_set()
-                            or self.ready.is_set()
-                        ):
-                            break
-                    self.update(waiting=False, message="Accepting workers")
-                threading.Thread(target=self.local_worker, daemon=True).start()
+            rounds = self.spec.rounds() if self.iterative else None
             try:
-                while not self.ready.wait(0.15):
-                    if self.stop.is_set():
-                        return
-                if self.failure:
-                    raise self.failure
+                if self.iterative:
+                    self.update(message="Preparing data and validating splits")
+                    self.source = iter(next(rounds))
+                else:
+                    self.source = iter(self.spec.batches())
+                self.update(status="running", message="Accepting workers")
+                self.log("Listening on " + ", ".join(self.opts["ips"]))
+                self.wait_for_group()
+                if self.opts["local"]:
+                    threading.Thread(target=self.local_worker, daemon=True).start()
+                count = self.run_rounds(rounds)
                 if self.stop.is_set():
                     return
-                self.update(status="merging", message="Merging results in order")
-                self.log("Applying final operations and writing output")
-
-                def results():
-                    for i in range(self.state["assigned"]):
-                        yield net.decode((self.folder / str(i)).read_bytes())
-
-                count = self.spec.merge(results())
-                self.update(written=count, message="Output ready")
+                self.update(
+                    status="merging",
+                    written=count,
+                    message="Output ready",
+                    total=self.state["assigned"],
+                )
                 self.log(f"Wrote {count:,} records")
-                # Keep the final acknowledgement available to polling workers.
                 if any(p != "local" for p in list(self.peers)):
                     time.sleep(2)
             finally:
                 with self.lock:
                     self.closed = True
-                    if hasattr(self.source, "close"):
+                    if hasattr(getattr(self, "source", None), "close"):
                         self.source.close()
+                    if rounds is not None:
+                        rounds.close()
                     self.pending.clear()
 
     def local_worker(self):
@@ -190,13 +277,15 @@ class Coordinator(Session):
             name=socket.gethostname(),
             id="local",
             cores=os.cpu_count() or 1,
+            system=SYSTEM,
+            capabilities=CAPABILITIES,
             via="Local",
             mbps=0,
         )
         while not self.stop.is_set():
             reply = self.request(dict(desc, op="take"), "127.0.0.1")
             if reply["state"] == "wait":
-                self.stop.wait(0.2)
+                self.stop.wait(0.008 if self.iterative else 0.2)
                 continue
             if reply["state"] != "work":
                 return
@@ -213,11 +302,17 @@ class Coordinator(Session):
                 return dict(state="failed", message=str(self.failure))
             if self.state["status"] == "starting":
                 return dict(state="wait")
+            if self.iterative and "training-1" not in msg.get("capabilities", []):
+                return dict(
+                    state="failed",
+                    message="This job needs LANPrep 1.1 or later. Update this worker.",
+                )
             uid = msg["id"]
             if uid not in self.peers:
                 self.peers[uid] = dict(
                     name=str(msg["name"])[:64],
                     cores=int(msg["cores"]),
+                    system=str(msg.get("system", "Unknown"))[:24],
                     batches=0,
                     records=0,
                 )
@@ -231,6 +326,8 @@ class Coordinator(Session):
             )
             try:
                 if msg["op"] == "take":
+                    if self.min_workers:
+                        return dict(state="wait")
                     self.resume.set()
                     return self.take(uid)
                 if msg["op"] == "submit":
@@ -249,12 +346,24 @@ class Coordinator(Session):
                 state="done" if self.state["message"] == "Output ready" else "wait"
             )
         now = time.monotonic()
+        if self.paused:
+            return dict(state="wait")
         for idx, entry in self.pending.items():
             if now >= entry["until"]:
                 self.log(f"Reassigning expired batch {idx + 1}")
                 task = entry["task"]
                 break
         else:
+            # Give each recently active peer a chance at each training round.
+            if (
+                self.iterative
+                and uid in self.turns
+                and any(
+                    key not in self.turns and now - peer["seen"] < 0.12
+                    for key, peer in self.peers.items()
+                )
+            ):
+                return dict(state="wait")
             # Bound work in RAM even if a worker repeatedly drops its connection.
             if len(self.pending) >= max(4, min(64, len(self.peers) * 2)):
                 return dict(state="wait")
@@ -268,6 +377,7 @@ class Coordinator(Session):
             idx = self.state["assigned"]
             self.state["assigned"] += 1
 
+        self.turns.add(uid)
         token = secrets.token_hex(16)
         self.pending[idx] = dict(
             token=token,
@@ -299,7 +409,11 @@ class Coordinator(Session):
 def compute(reply, desc):
     request = dict(desc, op="submit", index=reply["index"], token=reply["token"])
     try:
-        request["result"] = pipeline.transform(reply["task"])
+        task = reply["task"]
+        transform = (
+            training.transform if task.get("kind") == "ml" else pipeline.transform
+        )
+        request["result"] = transform(task)
     except Exception as exc:
         request["failure"] = str(exc) or type(exc).__name__
     return request
@@ -320,6 +434,8 @@ class Worker(Session):
             id=secrets.token_hex(12),
             name=name.strip()[:64] or socket.gethostname(),
             cores=os.cpu_count() or 1,
+            system=SYSTEM,
+            capabilities=CAPABILITIES,
         )
         self.route = None
         self.discovery = None
@@ -446,7 +562,7 @@ class Worker(Session):
                 if state in ("failed", "stopped"):
                     raise RuntimeError(reply.get("message", "Coordinator stopped"))
                 if state == "wait":
-                    self.stop.wait(0.25)
+                    self.stop.wait(0.035 if self.state["assigned"] else 0.15)
                     continue
                 if state == "work":
                     self.update(assigned=self.state["assigned"] + 1)

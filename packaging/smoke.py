@@ -1,4 +1,4 @@
-"""Exercise an extracted Windows build on loopback, without opening an app window."""
+"""Exercise a packaged build on loopback, without opening an app window."""
 
 import json
 import os
@@ -15,13 +15,19 @@ from urllib.request import ProxyHandler, Request, build_opener
 def desktop(exe, folder):
     env = dict(os.environ, LOCALAPPDATA=str(folder))
     proc = subprocess.Popen([str(exe), "--headless"], env=env)
-    record = folder / "LANPrep" / f"test-{proc.pid}.url.txt"
+    # Windowed macOS apps can run the Python runtime in a child of the
+    # PyInstaller bootloader. Each instance has its own temporary directory.
+    session_dir = folder / "LANPrep"
     try:
-        for _ in range(300):
-            if record.exists() and "#" in record.read_text():
+        for _ in range(900):
+            records = list(session_dir.glob("test-*.url.txt"))
+            if len(records) == 1 and "#" in records[0].read_text():
+                record = records[0]
                 break
             assert proc.poll() is None, proc.returncode
             time.sleep(0.05)
+        else:
+            raise TimeoutError(f"No recorded app URL in {session_dir}: {records!r}")
         url, token = record.read_text().split("#")
         opener = build_opener(ProxyHandler({}))
 
@@ -86,6 +92,27 @@ def main(exe):
         assert wait(host, "complete")["written"] == 5
         print("Immediate restart passed")
         print("Two workers passed:", [p["batches"] for p in result["peers"]])
+        # Both workers must join before the first distributed gradient is issued.
+        training = info["training"].replace("epochs: 40", "epochs: 4")
+        host(
+            "start",
+            yaml=training + "\nnetwork: {min_workers: 2}\n",
+            local=False,
+            **opts,
+        )
+        key = wait(host, "running")["key"]
+        for i, worker in enumerate((worker1, worker2)):
+            worker("join", name="ml" + str(i), host="127.0.0.1", key=key)
+        trained = wait(host, "complete")
+        for worker in (worker1, worker2):
+            wait(worker, "complete")
+        assert trained["written"] == 18 and len(trained["peers"]) == 2
+        assert all(p["batches"] for p in trained["peers"])
+        assert (Path(trained["output"]) / "model.json").is_file()
+        print("Distributed training passed", trained["report"]["metrics"])
+        host("start", yaml=info["prediction"], local=True, **opts)
+        assert wait(host, "complete")["written"] == 120
+        print("Model reload and prediction passed")
 
 
 if __name__ == "__main__":

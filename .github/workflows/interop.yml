@@ -1,0 +1,70 @@
+name: Mixed OS training
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/interop.yml'
+      - 'tests/mixed_os.py'
+      - 'engine.py'
+      - 'network.py'
+      - 'training.py'
+      - 'examples/train*'
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m tests.mixed_os prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epoch
+          path: exchange/*.task
+          retention-days: 1
+  worker:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: epoch
+          path: exchange
+      - run: python -m tests.mixed_os worker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contributions-${{ matrix.os }}
+          path: exchange/*.result
+          retention-days: 1
+  aggregate:
+    needs: worker
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: contributions-*
+          merge-multiple: true
+          path: exchange
+      - run: python -m tests.mixed_os merge
