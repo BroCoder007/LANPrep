@@ -541,7 +541,13 @@ class Training:
         if not isinstance(history, list) or len(history) != epoch:
             raise ValueError("Invalid training history")
         for i, row in enumerate(history, 1):
-            if row.get("epoch") != i or row.get("learning_rate") not in self.rates:
+            if (
+                not isinstance(row, dict)
+                or set(row)
+                != {"epoch", "learning_rate", "train_loss", "validation_loss"}
+                or row.get("epoch") != i
+                or row.get("learning_rate") not in self.rates
+            ):
                 raise ValueError("Invalid training history")
             for metric in ("train_loss", "validation_loss"):
                 _number(row[metric], metric, 0)
@@ -572,6 +578,7 @@ class Training:
             weights = self._step(weights, gradients)
 
         self._snapshot("Training", history)
+        owned = self.resume == self.checkpoint
         for epoch in range(len(history) + 1, self.epochs + 1):
             results = yield self._packets(both, weights)
             gradients, loss = self._aggregate(both, results)
@@ -601,12 +608,11 @@ class Training:
             }
             temp = stage / "checkpoint.tmp"
             _save(temp, saved)
-            if epoch == 1 or (
-                self.resume and epoch == len(history) and not self.checkpoint.exists()
-            ):
-                _publish(temp, self.checkpoint)
-            else:
+            if owned:
                 temp.replace(self.checkpoint)
+            else:
+                _publish(temp, self.checkpoint)
+                owned = True
             self._snapshot("Training", history)
             if epoch - best >= self.patience:
                 break

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Install LANPrep for Windows, run a local sample, pair trusted computers over Wi-Fi or USB4 networking, and write YAML pipelines for CSV, JSONL, text and images.">
-<title>LANPrep documentation · Distributed dataset preprocessing</title>
+<meta name="description" content="Install LANPrep on Windows, macOS or Linux to prepare data, train and evaluate a classifier or regression model, and predict new values.">
+<title>LANPrep documentation · Distributed data preparation and training</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="docs.css">
 <script defer src="docs.js"></script>
@@ -17,7 +17,7 @@
 <a class="brand" href="#overview"><img src="logo.svg" width="34" height="34" alt="">LANPrep</a><span>Documentation</span>
 <a class="github" href="https://github.com/BroCoder007/LANPrep" aria-label="GitHub repository">
 <svg viewBox="0 0 24 24"><path d="M9 22v-3.5c-3 .7-4-.5-5-2.5m11 6v-3.8a3.2 3.2 0 0 0-.9-2.3c3.3-.4 6.7-1.5 6.7-6.4a5 5 0 0 0-1.4-3.6c.3-1 .3-2.3-.2-3.6-1.5 0-2.7.6-4 1.5a14 14 0 0 0-6.4 0c-1.3-.9-2.5-1.5-4-1.5-.5 1.3-.5 2.6-.2 3.6a5 5 0 0 0-1.4 3.6c0 4.9 3.4 6 6.7 6.4a3.2 3.2 0 0 0-.9 2.3"/></svg>GitHub</a>
-<a class="button" href="#install"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download<span>for Windows</span></a>
+<a class="button" href="#install"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download</a>
 </nav>
 </header>
 <div class="layout">
@@ -29,6 +29,10 @@
 <a href="#install">Installation</a>
 <a href="#sample">Your first job</a>
 <a href="#cluster">Add a worker</a></div>
+<div><h3>Machine learning</h3>
+<a href="#training">Train and validate</a>
+<a href="#results">Evaluate and resume</a>
+<a href="#prediction">Predict new rows</a></div>
 <div><h3>Pipeline guide</h3>
 <a href="#yaml">YAML reference</a>
 <a href="#tabular">CSV and JSONL</a>
@@ -44,9 +48,9 @@
 </aside>
 <main>
 <section id="overview">
-<div class="eyebrow">LANPrep &nbsp; / &nbsp; Version 1.0</div>
-<h1>Share the work across PCs</h1>
-<p class="lede">Clean tables, prepare text or resize images on a local network. Start on the computer with the data. Other PCs pick up batches as they become available.</p>
+<div class="eyebrow">LANPrep &nbsp; / &nbsp; Version 1.1</div>
+<h1>Train across your computers</h1>
+<p class="lede">A Mac, a Windows PC and a Linux desktop can work on the same dataset. Choose one host, pair the workers and run a YAML recipe to prepare data, train a model or predict new values.</p>
 <figure>
 <svg viewBox="0 0 780 226" role="img" aria-label="A host splits the dataset between two workers. Each worker sends processed batches back to the host, which writes a single ordered output.">
 <defs>
@@ -70,20 +74,37 @@
 <g stroke="#006e61" stroke-width="2.4" fill="white" stroke-linejoin="round"><path d="M647 72h23l11 11v33h-34z"/><path d="M670 72v11h11m-25 16 6 6 11-14" fill="none"/></g>
 <text x="664" y="141">Output</text>
 </svg>
-<figcaption>The host sends batches to workers and merges the results in input order.</figcaption>
+<figcaption>The host combines results in input order. In training, it updates the model before sending the next round of batches.</figcaption>
 </figure>
 <p>Only the host needs the dataset and YAML recipe. Workers can join a running job. Faster devices finish sooner and request more batches. If a worker drops out, another device can take over after the batch lease expires.</p>
 </section>
 <section id="install">
 <h2>Install LANPrep</h2>
-<p>For 64-bit Windows, use the installer on each participating PC. It installs for your account and includes the Python runtime. The portable build runs from an extracted folder.</p>
-<div class="downloads"><a class="button" href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Setup.exe">Download installer (.exe)</a><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Portable.zip">Portable build (.zip)</a><a href="https://github.com/BroCoder007/LANPrep/releases/latest">Release notes</a></div>
-<p class="tip"><strong>Unsigned build.</strong> Windows may warn you about an unknown publisher. Check the file against <a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> on the GitHub release before opening it. If the values differ, discard the file.</p>
+<p>Install version 1.1.0 on each computer. The app includes the Python runtime. Its controls open in a local browser window.</p>
+<div class="table"><table>
+<thead><tr><th>System</th><th>Installer</th><th>Portable</th></tr></thead>
+<tbody>
+<tr><td>Windows x64</td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Setup.exe">Setup (.exe)</a></td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Portable.zip">ZIP</a></td></tr>
+<tr><td>Mac with Apple silicon</td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-macOS-arm64.pkg">Apple silicon (.pkg)</a></td><td>—</td></tr>
+<tr><td>Mac with Intel</td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-macOS-x86_64.pkg">Intel (.pkg)</a></td><td>—</td></tr>
+<tr><td>Linux x86-64</td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Linux-amd64.deb">Debian / Ubuntu (.deb)</a></td><td><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Linux-amd64.tar.gz">tar.gz</a></td></tr>
+</tbody></table></div>
+<p class="tip"><strong>Before opening the download</strong> compare its SHA-256 hash with <a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/SHA256SUMS.txt">the release checksums</a>. Windows and macOS installers lack a verified publisher signature. The Mac app is ad hoc signed and has no Apple notarization. The operating system or your organization may block installation. See the <a href="https://github.com/BroCoder007/LANPrep/releases/latest">release notes</a> or <a href="#source">run from source</a>.</p>
+<h3>Windows</h3>
+<p>In PowerShell, check the installer from your downloads folder.</p>
 <pre><code>Get-FileHash .\LANPrep-Setup.exe -Algorithm SHA256</code></pre>
-<p>Run this PowerShell command in your downloads folder. For the portable build, substitute the ZIP filename. Launch LANPrep after setup, or extract the entire ZIP and open <code>LANPrep.exe</code>. The app opens a local browser window.</p>
-<details><summary>Installation folder, updates and removal</summary>
-<p>The installer adds Start menu and desktop shortcuts and places the app under <code>%LOCALAPPDATA%\Programs\LANPrep</code>. Before updating, finish any jobs and choose <strong>Quit LANPrep</strong> on each device. Keep all devices on the same release.</p>
-<p>Remove the installed app from Windows Settings under <strong>Apps → Installed apps</strong>. For the portable edition, remove the extracted folder after moving any data you saved there. Both editions keep the sample workspace in <code>%LOCALAPPDATA%\LANPrep\Examples</code>.</p></details>
+<p>Run Setup for a per-user install or extract the ZIP and open <code>LANPrep.exe</code>. The installer adds Start menu and desktop shortcuts. Remove it from Settings → Apps → Installed apps.</p>
+<h3>macOS</h3>
+<p>In About This Mac, check the chip or processor. Download the matching package. Run this command from your downloads folder for Apple silicon. For Intel, replace <code>arm64</code> with <code>x86_64</code>.</p>
+<pre><code>shasum -a 256 LANPrep-macOS-arm64.pkg</code></pre>
+<p>Open the package, complete installation, then launch LANPrep from Applications. If prompted, allow local network access for pairing on a trusted LAN. To remove it, quit LANPrep and move its app from Applications to the Trash.</p>
+<h3>Linux</h3>
+<p>Use a graphical desktop with a browser and glibc 2.35 or later. On x86-64 Debian 12 or Ubuntu 22.04 and newer, check the download, install and start from a terminal or the app menu.</p>
+<pre><code>sha256sum LANPrep-Linux-amd64.deb
+sudo apt install ./LANPrep-Linux-amd64.deb
+lanprep</code></pre>
+<p>Remove the <code>lanprep</code> package with your package manager. For a portable copy, extract the archive and run <code>./LANPrep/LANPrep</code> from the extraction directory.</p>
+<details><summary>Sample locations and updates</summary><p>Quit all instances before updating. Keep copies of your models and data. The example workspace on Windows is <code>%LOCALAPPDATA%\LANPrep\Examples</code>, on macOS <code>~/Library/Application Support/LANPrep/Examples</code>, and on Linux <code>~/.local/share/LANPrep/Examples</code> by default. The example workspace stays in place when you uninstall the app.</p></details>
 </section>
 <section id="sample">
 <h2>Run your first job</h2>
@@ -94,12 +115,12 @@
 <li>Keep <strong>Process on this device</strong> enabled and use the local interface <code>127.0.0.1</code>.</li>
 <li>Choose <strong>Start job</strong>. When processing finishes, choose <strong>Open output folder</strong>. Compare the result with the input.</li>
 </ol>
-<p>The original sample has seven records. One blank name and one duplicate ID are removed. Expect five output rows in <code>%LOCALAPPDATA%\LANPrep\Examples</code>.</p>
+<p>The original sample has seven records. One blank name and one duplicate ID are removed. Expect five output rows in the example workspace.</p>
 <p>To use your own dataset, import a YAML file or start from a format template. Set the paths with <strong>Choose input</strong> and <strong>Choose output</strong>. Edit the steps, select <strong>Validate</strong> and use <strong>Save YAML</strong> to keep a copy.</p>
 </section>
 <section id="cluster">
 <h2>Add a worker</h2>
-<p>Use two trusted computers on the same private network. For a small dataset, disable local processing on the host so the job waits for the other PC.</p>
+<p>Use trusted computers on the same private network, in any combination of supported operating systems. Only the host needs access to file paths in the recipe. For a small dataset, disable local processing on the host so the job waits for the other PC.</p>
 <h3>On the host</h3>
 <ol>
 <li>Prepare the job and select the Wi-Fi or Ethernet adapter under <strong>Network</strong>. Other PCs cannot reach the loopback address <code>127.0.0.1</code>.</li>
@@ -115,7 +136,53 @@
 <li>Leave the coordinator address blank for local discovery. To connect directly, enter the host’s IPv4 address on the desired network.</li>
 <li>Select <strong>Join job</strong>. Check the host for completed batches. If the worker is idle, confirm that work remains in the queue.</li>
 </ol>
-<p>Keep the host open until the final merge completes. Select <strong>Open output folder</strong> to see the result. Stopping it early discards the active session.</p>
+<p>Keep the host open until the final merge completes. Select <strong>Open output folder</strong> to see the result. Stopping a job ends the session. Training saves a checkpoint after each completed epoch.</p>
+</section>
+<section id="training">
+<h2>Train and validate a model</h2>
+<p>Choose <strong>Host a job → Train model</strong>. The example uses 120 synthetic records. Run it locally with <strong>Validate → Start job</strong>. For your own data, choose a UTF-8 CSV with a header and set the target and feature columns. Exclude the target from the features.</p>
+<pre><code>format: train
+input: training.csv
+output: trained
+target: label
+features: [hours, quizzes, track]
+model: logistic
+learning_rates: [0.05, 0.2, 0.5]
+epochs: 40
+patience: 6
+batch_rows: 16
+seed: 42</code></pre>
+<p>Choose <code>logistic</code> for exactly two classes. To predict a number with the sample, use <code>model: linear</code>, <code>target: score</code> and a fresh output folder. Both models run on CPUs. These workflows use tabular CSV inputs. Text and image processing are separate preparation jobs.</p>
+<h3>Wait for both workers</h3>
+<p>For a Windows host with a Mac and a Linux worker, select the host’s LAN adapter. Append this block to the recipe, start the job and pair both computers. The host counts remote workers separately from its own processing. Use <strong>Start now</strong> to skip the wait.</p>
+<pre><code>network:
+  mode: auto
+  min_workers: 2
+  local: true</code></pre>
+<p>The host splits the input before fitting features. It learns missing-value replacements, numeric scales and categorical levels from the training split. Workers receive encoded batches and candidate weights. The host combines gradients in batch order before the next update. Duplicate or stale results cannot count twice.</p>
+<p>Validation selects the best learning rate and epoch. Supply one <code>learning_rate</code> or up to eight <code>learning_rates</code>. Training stops after <code>patience</code> epochs without improvement. For chronological or grouped data, the built-in random split may give misleading results.</p>
+<p>The host keeps the dataset in memory. Limits include 500,000 rows, 10 million input or encoded cells, and 2,048 encoded dimensions. A small job can finish sooner locally. See the <a href="https://github.com/BroCoder007/LANPrep/blob/main/TRAINING.md">training reference</a> for all parameters.</p>
+</section>
+<section id="results">
+<h2>Evaluate and resume</h2>
+<p>The host evaluates the selected model on a held-out test set. The default split reserves about 15% each for validation and testing. For classification, read accuracy, precision, recall, F1 and log loss. For regression, read MAE, RMSE and R².</p>
+<figure><a href="training.png"><img src="training.png" loading="lazy" alt="Training run showing the loss curve and held-out metrics"></a><figcaption>Sample results on synthetic data with illustrative devices and timing.</figcaption></figure>
+<ul>
+<li><code>model.json</code> contains the fitted model and feature transformations.</li>
+<li><code>report.json</code> records the split, settings and final metrics. <code>history.csv</code> records training and validation losses.</li>
+<li><code>predictions.csv</code> compares test predictions with the actual labels. It contains only the held-out records.</li>
+<li><code>checkpoint.json</code> stores the training state. An interrupted job leaves a sibling file such as <code>trained.checkpoint.json</code> after the first completed epoch.</li>
+</ul>
+<p>To continue, open the original training recipe, choose <strong>Load checkpoint</strong> and select a compatible checkpoint. Keep the same input and training settings. Set <code>epochs</code> above the saved epoch. Choose an unused output path and pair any workers again.</p>
+</section>
+<section id="prediction">
+<h2>Predict new rows</h2>
+<p>Choose <strong>Use model</strong> after training, or <strong>Predict → Choose model</strong> to open a saved <code>model.json</code>. The input CSV must have all the feature columns. The target can be absent. Replace the example input with unseen rows for real predictions.</p>
+<pre><code>format: predict
+input: training.csv
+model: trained/model.json
+output: predictions.csv</code></pre>
+<p>The new CSV contains the original fields plus <code>prediction</code>. Binary classifiers also return the probability of the second class in the exported class list. Move the JSON model to another supported computer to predict without retraining.</p>
 </section>
 <section id="yaml">
 <h2>YAML reference</h2>
@@ -125,11 +192,11 @@
 <tbody>
 <tr><td><code>input</code></td><td>Required. Existing file or image folder on the host.</td></tr>
 <tr><td><code>output</code></td><td>Required. New file or folder inside an existing parent. LANPrep refuses to overwrite an existing destination.</td></tr>
-<tr><td><code>steps</code></td><td>Required. Ordered list of 1–64 operations. Use one operation per entry.</td></tr>
-<tr><td><code>format</code></td><td><code>csv</code>, <code>jsonl</code>, <code>text</code> or <code>images</code>. Folders imply images, <code>.txt</code> implies text and <code>.jsonl</code> implies JSONL. Other files default to CSV.</td></tr>
+<tr><td><code>steps</code></td><td>For preparation jobs only. Ordered list of 1–64 operations. Use one operation per entry.</td></tr>
+<tr><td><code>format</code></td><td><code>csv</code>, <code>jsonl</code>, <code>text</code>, <code>images</code>, <code>train</code> or <code>predict</code>. Specify training and prediction explicitly. Folders imply images, <code>.txt</code> implies text and <code>.jsonl</code> implies JSONL. Other files default to CSV.</td></tr>
 <tr><td><code>batch_rows</code></td><td>Maximum items per batch, from 1 to 100,000. Defaults to 500 records or 4 images. Encoded inputs and results must each fit in 32 MiB.</td></tr>
 <tr><td><code>lease_seconds</code></td><td>Time before a batch can be assigned again, from 1 to 86,400 seconds. Default 120. Include transfer and processing time.</td></tr>
-<tr><td><code>network</code></td><td>Optional mapping of <code>mode</code>, <code>local</code> and <code>ips</code>. These override matching app controls. See <a href="#routing">routing and relays</a>.</td></tr>
+<tr><td><code>network</code></td><td>Optional mapping of <code>mode</code>, <code>local</code>, <code>min_workers</code> and <code>ips</code>. These override matching app controls. See <a href="#routing">routing and relays</a>.</td></tr>
 </tbody></table></div>
 <p>Use UTF-8 for text inputs. Quote field names such as <code>"yes"</code> or <code>"2025"</code> so YAML treats them as strings. The editor accepts built-in operations only. Duplicate keys and YAML aliases are rejected.</p>
 <p>Download the <a href="https://github.com/BroCoder007/LANPrep/tree/main/examples">example recipes and matching inputs</a> together. Keep their directory structure when importing the YAML. The <a href="https://github.com/BroCoder007/LANPrep/blob/main/PIPELINES.md">full pipeline specification</a> includes file limits and details of the global merge.</p>
@@ -253,7 +320,7 @@ steps:
 <details><summary>Results exceed the transfer limit</summary><p>Reduce <code>batch_rows</code> first. If one record alone exceeds 32 MiB after encoding, shrink the source or reduce the requested image dimensions. Image encoding adds overhead.</p></details>
 <details><summary>Processing is slower with more devices</summary><p>Compare the same input with a local run. Simple CSV transformations can take less time than network transfers. Use a faster link, try larger batches or stay local. The host still handles the final merge and global steps.</p></details>
 <details><summary>I closed the app window during a job</summary><p>Launch LANPrep again on the same device to reopen the active session. Closing the window can leave the local service running. Use <strong>Stop job</strong> or <strong>Quit LANPrep</strong> when you intend to end the session.</p></details>
-<details><summary>Can I resume a stopped job?</summary><p>Session state is temporary. Keep the host running for the duration of the job. Restart from the YAML if the host shuts down. Worker reassignment applies only while the host session is active.</p></details>
+<details><summary>Can I resume a stopped job?</summary><p>For training, <a href="#results">resume from a checkpoint</a>. Preparation and prediction session state is temporary. Restart from the YAML if the host shuts down. Worker reassignment applies only while the host session is active.</p></details>
 </section>
 <section id="source">
 <h2>Run from source</h2>
@@ -263,6 +330,10 @@ cd LANPrep
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py</code></pre>
+<p>On macOS or Linux with Python 3.14 and Tk installed, run the following in the cloned repository.</p>
+<pre><code>python3.14 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py</code></pre>
 <p>Open <a href="https://github.com/BroCoder007/LANPrep/issues">an issue on GitHub</a> with the app version, network setup, anonymized recipe and reproduction steps. Remove keys, private paths and dataset contents first.</p>
 </section>
 <footer><span>LANPrep documentation</span><a href="#overview">Back to top ↑</a></footer>

@@ -2,6 +2,7 @@ name: Mixed OS training
 on:
   workflow_dispatch:
   push:
+    branches: ['**']
     paths:
       - '.github/workflows/interop.yml'
       - 'tests/mixed_os.py'

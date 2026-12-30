@@ -1,5 +1,9 @@
 name: Windows
-on: [push, pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: ['**']
 permissions:
   contents: read
 jobs:
