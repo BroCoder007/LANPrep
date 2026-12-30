@@ -1,20 +1,22 @@
 """Bundle dependency notices, offline documentation and an exact uninstall list."""
 
-import importlib.metadata
 import hashlib
-from pathlib import Path
+import importlib.metadata
 import shutil
+import sys
 import urllib.request
 import zipfile
+from pathlib import Path
 
 root = Path("dist/LANPrep")
 licenses = root / "Notices"
 licenses.mkdir(exist_ok=True)
+shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python-LICENSE.txt")
 for name in ["Pillow", "psutil", "PyYAML", "zeroconf", "ifaddr"]:
     dist = importlib.metadata.distribution(name)
     for item in dist.files:
         if item.name.lower().startswith(("copying", "license")):
-            shutil.copyfile(item.locate(), licenses / (name + "-" + item.name + ".txt"))
+            shutil.copyfile(item.locate(), licenses / (name + "-" + item.stem + ".txt"))
 
 src = Path("build/zeroconf-0.154.1.tar.gz")
 if not src.exists():

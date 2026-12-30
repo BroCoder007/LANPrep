@@ -82,10 +82,10 @@ class Session:
     def snapshot(self):
         with self.lock:
             peers = []
-            for p in self.peers.values():
+            for uid, p in self.peers.items():
                 peer = p.copy()
-                peer["active"] = (
-                    not self.finished and time.monotonic() - peer.pop("seen", 0) < 12
+                peer["active"] = not self.finished and (
+                    uid == "local" or time.monotonic() - peer.pop("seen", 0) < 12
                 )
                 peer.pop("seen", None)
                 peers.append(peer)
@@ -323,6 +323,7 @@ class Worker(Session):
         )
         self.route = None
         self.discovery = None
+        self.upstream_done = False
 
     def choose(self):
         candidates = {self.manual} if self.manual else self.discovery.candidates()
@@ -357,11 +358,20 @@ class Worker(Session):
             return best["mode"]
         return None
 
+    def heartbeat(self, ended):
+        # Liveness indicators are independent of leases, so a stalled task can expire.
+        while not ended.wait(5) and not self.stop.is_set():
+            with contextlib.suppress(OSError, ValueError):
+                self.route.rpc(self.ctx, dict(self.info, op="heartbeat"), timeout=3)
+
     def forward(self, msg, ip):
         path = msg.get("path", [])
         if self.info["id"] in path or len(path) > 5 or not self.route:
             raise ValueError("Cyclic or unavailable route")
         msg["path"] = path + [self.info["id"]]
+        # During shutdown downstream peers still need to see the host's final status.
+        if self.upstream_done and msg["op"] == "take":
+            return {"state": "done"}
         reply = self.route.rpc(self.ctx, msg)
         if msg["op"] == "probe":
             reply["hops"].insert(0, self.info["name"])
@@ -394,6 +404,11 @@ class Worker(Session):
                 )
                 self.log("Relay enabled on port 8943")
             self.update(status="running", message="Connected")
+            heartbeat_stop = threading.Event()
+            stack.callback(heartbeat_stop.set)
+            threading.Thread(
+                target=self.heartbeat, args=(heartbeat_stop,), daemon=True
+            ).start()
             request = None
             lost = None
             benchmark = time.monotonic()
@@ -423,7 +438,10 @@ class Worker(Session):
                     continue
                 state = reply["state"]
                 if state == "done":
+                    self.upstream_done = True
                     self.log("Coordinator finished")
+                    if self.relay and mode != "direct":
+                        self.stop.wait(2)
                     return
                 if state in ("failed", "stopped"):
                     raise RuntimeError(reply.get("message", "Coordinator stopped"))
