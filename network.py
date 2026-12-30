@@ -1,9 +1,11 @@
 """One authenticated request per TLS connection. Relay hops are opt-in."""
 
 import contextlib
+import errno
 import hashlib
 import ipaddress
 import json
+import os
 import secrets
 import socket
 import socketserver
@@ -130,6 +132,30 @@ class Listener(socketserver.ThreadingTCPServer):
         self.ctx, self.dispatch = ctx, dispatch
         self.slots = threading.BoundedSemaphore(32)
         super().__init__(addr, Handler)
+
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        try:
+            return super().server_bind()
+        except OSError as exc:
+            if os.name != "nt" or exc.errno not in (errno.EADDRINUSE, 10048):
+                raise
+        # Windows can retain accepted sockets in TIME_WAIT after a job. Its
+        # SO_REUSEADDR also permits duplicate listeners, so never use it when
+        # another process is listening, or when there's no evidence of TIME_WAIT.
+        host, port = self.server_address
+        states = {
+            conn.status
+            for conn in psutil.net_connections(kind="tcp4")
+            if conn.laddr.port == port and conn.laddr.ip in ("0.0.0.0", host)
+        }
+        if psutil.CONN_LISTEN in states or psutil.CONN_TIME_WAIT not in states:
+            raise OSError(
+                f"{host}:{port} is in use. Stop the other job or choose another adapter."
+            )
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        super().server_bind()
 
     def process_request(self, request, addr):
         if self.slots.acquire(False):

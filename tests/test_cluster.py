@@ -170,3 +170,17 @@ def test_route_mode_and_fallback(monkeypatch):
     assert worker.choose() == "ring" and worker.route == relay
     failed.add(relay)
     assert worker.choose() == "ring" and worker.route == direct
+
+
+def test_listener_restart_and_collision():
+    with net.Listener((IP, 0), None, None) as first:
+        addr = first.server_address
+        with pytest.raises(OSError), net.Listener(addr, None, None):
+            pass
+        # Server initiates close, leaving the accepted socket in TIME_WAIT.
+        with socket.create_connection(addr, timeout=3) as client:
+            accepted, _ = first.socket.accept()
+            accepted.close()
+            assert client.recv(1) == b""
+    with net.Listener(addr, None, None) as second:
+        assert second.server_address == addr

@@ -80,6 +80,11 @@ def main(exe):
         assert Path(result["output"]).read_text() == "HELLO\n" * 800
         for worker in (worker1, worker2):
             wait(worker, "complete")
+        # Start a fresh job immediately, while the previous TCP connections
+        # may still be in TIME_WAIT on Windows.
+        host("start", yaml=host("info")["sample"], local=True, **opts)
+        assert wait(host, "complete")["written"] == 5
+        print("Immediate restart passed")
         print("Two workers passed:", [p["batches"] for p in result["peers"]])
 
 
