@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Install LANPrep for Windows, run a local sample, pair trusted computers over Wi-Fi or USB4 networking, and write YAML pipelines for CSV, JSONL, text and images.">
+<title>LANPrep documentation · Distributed dataset preprocessing</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="docs.css">
+<script defer src="docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#overview">Skip to documentation</a>
+<header>
+<nav aria-label="Main">
+<button class="navtoggle" aria-expanded="false" aria-controls="contents" aria-label="Toggle contents" hidden><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<a class="brand" href="#overview"><img src="logo.svg" width="34" height="34" alt="">LANPrep</a><span>Documentation</span>
+<a class="github" href="https://github.com/BroCoder007/LANPrep" aria-label="GitHub repository">
+<svg viewBox="0 0 24 24"><path d="M9 22v-3.5c-3 .7-4-.5-5-2.5m11 6v-3.8a3.2 3.2 0 0 0-.9-2.3c3.3-.4 6.7-1.5 6.7-6.4a5 5 0 0 0-1.4-3.6c.3-1 .3-2.3-.2-3.6-1.5 0-2.7.6-4 1.5a14 14 0 0 0-6.4 0c-1.3-.9-2.5-1.5-4-1.5-.5 1.3-.5 2.6-.2 3.6a5 5 0 0 0-1.4 3.6c0 4.9 3.4 6 6.7 6.4a3.2 3.2 0 0 0-.9 2.3"/></svg>GitHub</a>
+<a class="button" href="#install"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download<span>for Windows</span></a>
+</nav>
+</header>
+<div class="layout">
+<aside id="contents" aria-label="Documentation sections">
+<label class="search" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+<p id="nothing" role="status" hidden>No matching sections.</p>
+<div><h3>Getting started</h3>
+<a href="#overview" aria-current="location">Overview</a>
+<a href="#install">Installation</a>
+<a href="#sample">Your first job</a>
+<a href="#cluster">Add a worker</a></div>
+<div><h3>Pipeline guide</h3>
+<a href="#yaml">YAML reference</a>
+<a href="#tabular">CSV and JSONL</a>
+<a href="#text">Text files</a>
+<a href="#images">Image folders</a></div>
+<div><h3>Networking</h3>
+<a href="#connections">Wi-Fi and USB4</a>
+<a href="#routing">Routing and relays</a>
+<a href="#trust">Privacy and trust</a></div>
+<div><h3>Support</h3>
+<a href="#troubleshooting">Troubleshooting</a>
+<a href="#source">Run from source</a></div>
+</aside>
+<main>
+<section id="overview">
+<div class="eyebrow">LANPrep &nbsp; / &nbsp; Version 1.0</div>
+<h1>Share the work across PCs</h1>
+<p class="lede">Clean tables, prepare text or resize images on a local network. Start on the computer with the data. Other PCs pick up batches as they become available.</p>
+<figure>
+<svg viewBox="0 0 780 226" role="img" aria-label="A host splits the dataset between two workers. Each worker sends processed batches back to the host, which writes a single ordered output.">
+<defs>
+<g id="worker">
+<rect x="-75" y="-37" width="150" height="74" rx="12" fill="white" stroke="#95c8b2"/>
+<g stroke="#006e61" fill="#dcf6eb" stroke-width="2.4" stroke-linejoin="round"><rect x="-25" y="-29" width="50" height="29" rx="3"/><path d="M-25 0h50l6 6h-62z"/><path d="m-8 -15 6 6 11-12" fill="none"/></g>
+</g>
+</defs>
+<g stroke-width="2" fill="none">
+<path d="M201 103h42q17 0 17-17V62q0-15 17-15h38M201 103h42q17 0 17 17v26q0 15 17 15h38" stroke="#008b73"/>
+<path d="M465 47h38q17 0 17 15v24q0 17 17 17h42M465 161h38q17 0 17-15v-26q0-17 17-17h42" stroke="#008b73"/>
+<path d="m305 40 9 7-9 7m0 100 9 7-9 7m254-72 9 7-9 7" stroke="#008b73" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g fill="#006e61"><circle cx="260" cy="74" r="4"/><circle cx="260" cy="133" r="4"/><circle cx="520" cy="74" r="4"/><circle cx="520" cy="133" r="4"/></g>
+<rect x="31" y="56" width="170" height="94" rx="13" fill="#006e61"/>
+<g stroke="#e9fff4" stroke-width="2.4" fill="none"><rect x="87" y="72" width="58" height="39" rx="4"/><path d="M116 111v7m-13 0h26M96 83h40M96 92h18M96 100h26"/></g>
+<text x="116" y="141" style="fill:white">Host</text>
+<use href="#worker" x="390" y="47"/><text x="390" y="76">Worker A</text>
+<use href="#worker" x="390" y="161"/><text x="390" y="190">Worker B</text>
+<rect x="579" y="56" width="170" height="94" rx="13" fill="#dcf6eb" stroke="#95c8b2"/>
+<g stroke="#006e61" stroke-width="2.4" fill="white" stroke-linejoin="round"><path d="M647 72h23l11 11v33h-34z"/><path d="M670 72v11h11m-25 16 6 6 11-14" fill="none"/></g>
+<text x="664" y="141">Output</text>
+</svg>
+<figcaption>The host sends batches to workers and merges the results in input order.</figcaption>
+</figure>
+<p>Only the host needs the dataset and YAML recipe. Workers can join a running job. Faster devices finish sooner and request more batches. If a worker drops out, another device can take over after the batch lease expires.</p>
+</section>
+<section id="install">
+<h2>Install LANPrep</h2>
+<p>For 64-bit Windows, use the installer on each participating PC. It installs for your account and includes the Python runtime. The portable build runs from an extracted folder.</p>
+<div class="downloads"><a class="button" href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Setup.exe">Download installer (.exe)</a><a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/LANPrep-Portable.zip">Portable build (.zip)</a><a href="https://github.com/BroCoder007/LANPrep/releases/latest">Release notes</a></div>
+<p class="tip"><strong>Unsigned build.</strong> Windows may warn you about an unknown publisher. Check the file against <a href="https://github.com/BroCoder007/LANPrep/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> on the GitHub release before opening it. If the values differ, discard the file.</p>
+<pre><code>Get-FileHash .\LANPrep-Setup.exe -Algorithm SHA256</code></pre>
+<p>Run this PowerShell command in your downloads folder. For the portable build, substitute the ZIP filename. Launch LANPrep after setup, or extract the entire ZIP and open <code>LANPrep.exe</code>. The app opens a local browser window.</p>
+<details><summary>Installation folder, updates and removal</summary>
+<p>The installer adds Start menu and desktop shortcuts and places the app under <code>%LOCALAPPDATA%\Programs\LANPrep</code>. Before updating, finish any jobs and choose <strong>Quit LANPrep</strong> on each device. Keep all devices on the same release.</p>
+<p>Remove the installed app from Windows Settings under <strong>Apps → Installed apps</strong>. For the portable edition, remove the extracted folder after moving any data you saved there. Both editions keep the sample workspace in <code>%LOCALAPPDATA%\LANPrep\Examples</code>.</p></details>
+</section>
+<section id="sample">
+<h2>Run your first job</h2>
+<p>Try a sample on one computer before sharing any data.</p>
+<ol>
+<li>Choose <strong>Host a job</strong> and select <strong>Load sample</strong>.</li>
+<li>Check the input, output and YAML steps. Use a new output path each time.</li>
+<li>Keep <strong>Process on this device</strong> enabled and use the local interface <code>127.0.0.1</code>.</li>
+<li>Choose <strong>Start job</strong>. When processing finishes, choose <strong>Open output folder</strong>. Compare the result with the input.</li>
+</ol>
+<p>The original sample has seven records. One blank name and one duplicate ID are removed. Expect five output rows in <code>%LOCALAPPDATA%\LANPrep\Examples</code>.</p>
+<p>To use your own dataset, import a YAML file or start from a format template. Set the paths with <strong>Choose input</strong> and <strong>Choose output</strong>. Edit the steps, select <strong>Validate</strong> and use <strong>Save YAML</strong> to keep a copy.</p>
+</section>
+<section id="cluster">
+<h2>Add a worker</h2>
+<p>Use two trusted computers on the same private network. For a small dataset, disable local processing on the host so the job waits for the other PC.</p>
+<h3>On the host</h3>
+<ol>
+<li>Prepare the job and select the Wi-Fi or Ethernet adapter under <strong>Network</strong>. Other PCs cannot reach the loopback address <code>127.0.0.1</code>.</li>
+<li>Leave <strong>Routing</strong> on <strong>Auto</strong>, then choose <strong>Start job</strong>.</li>
+<li>Select <strong>Copy key</strong> and send the key privately to each worker operator. Keep the host running.</li>
+</ol>
+<p>If local processing and a LAN adapter are both enabled, the host waits up to 30 seconds for a worker. Choose <strong>Start now</strong> to skip the wait.</p>
+<figure><a href="host.png" aria-label="Open the full host screenshot"><img src="host.png" loading="lazy" width="1800" height="1256" alt="Host setup with sample CSV, Auto routing and Wi-Fi and USB4 selected"></a>
+<figcaption>Example host with Wi-Fi and USB4 selected. Use the addresses shown on your own PC.</figcaption></figure>
+<h3>On each worker</h3>
+<ol>
+<li>Choose <strong>Join a job</strong>. Enter a device name and paste the <strong>Pairing key</strong>.</li>
+<li>Leave the coordinator address blank for local discovery. To connect directly, enter the host’s IPv4 address on the desired network.</li>
+<li>Select <strong>Join job</strong>. Check the host for completed batches. If the worker is idle, confirm that work remains in the queue.</li>
+</ol>
+<p>Keep the host open until the final merge completes. Select <strong>Open output folder</strong> to see the result. Stopping it early discards the active session.</p>
+</section>
+<section id="yaml">
+<h2>YAML reference</h2>
+<p>Use <strong>Import YAML</strong> to open a recipe, or paste it into the editor. Relative paths start from the folder shown below the editor. On Windows, use forward slashes or single quotes for paths such as <code>'C:\Data\raw.csv'</code>.</p>
+<div class="table"><table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>input</code></td><td>Required. Existing file or image folder on the host.</td></tr>
+<tr><td><code>output</code></td><td>Required. New file or folder inside an existing parent. LANPrep refuses to overwrite an existing destination.</td></tr>
+<tr><td><code>steps</code></td><td>Required. Ordered list of 1–64 operations. Use one operation per entry.</td></tr>
+<tr><td><code>format</code></td><td><code>csv</code>, <code>jsonl</code>, <code>text</code> or <code>images</code>. Folders imply images, <code>.txt</code> implies text and <code>.jsonl</code> implies JSONL. Other files default to CSV.</td></tr>
+<tr><td><code>batch_rows</code></td><td>Maximum items per batch, from 1 to 100,000. Defaults to 500 records or 4 images. Encoded inputs and results must each fit in 32 MiB.</td></tr>
+<tr><td><code>lease_seconds</code></td><td>Time before a batch can be assigned again, from 1 to 86,400 seconds. Default 120. Include transfer and processing time.</td></tr>
+<tr><td><code>network</code></td><td>Optional mapping of <code>mode</code>, <code>local</code> and <code>ips</code>. These override matching app controls. See <a href="#routing">routing and relays</a>.</td></tr>
+</tbody></table></div>
+<p>Use UTF-8 for text inputs. Quote field names such as <code>"yes"</code> or <code>"2025"</code> so YAML treats them as strings. The editor accepts built-in operations only. Duplicate keys and YAML aliases are rejected.</p>
+<p>Download the <a href="https://github.com/BroCoder007/LANPrep/tree/main/examples">example recipes and matching inputs</a> together. Keep their directory structure when importing the YAML. The <a href="https://github.com/BroCoder007/LANPrep/blob/main/PIPELINES.md">full pipeline specification</a> includes file limits and details of the global merge.</p>
+</section>
+<section id="tabular">
+<h2>CSV and JSONL</h2>
+<p>CSV requires unique, nonempty headers. JSONL needs one JSON object per line. Select top-level fields by exact name.</p>
+<pre><code>format: csv
+input: sample.csv
+output: cleaned.csv
+batch_rows: 2
+lease_seconds: 120
+steps:
+  - trim: [name, city]
+  - lowercase: [city]
+  - drop_blank: [name]
+  - dedup: [id]
+  - minmax: [score]</code></pre>
+<p>The example keeps the first record for each ID, then scales the remaining scores together. In the sample data, the duplicate ID spans two batches. The host removes it during the merge, leaving five records with scores from 0 to 1.</p>
+<div class="table"><table>
+<thead><tr><th>Operation</th><th>Effect on selected fields</th></tr></thead>
+<tbody>
+<tr><td><code>trim</code></td><td>Remove surrounding whitespace.</td></tr>
+<tr><td><code>lowercase</code> or <code>uppercase</code></td><td>Change text case.</td></tr>
+<tr><td><code>normalize_whitespace</code></td><td>Trim and replace each run of whitespace with a single space.</td></tr>
+<tr><td><code>strip_html</code></td><td>Extract text and skip script and style content. Treat extracted text as untrusted when rendering HTML.</td></tr>
+<tr><td><code>drop_blank</code></td><td>Drop the whole record if any selected field is missing, null or blank.</td></tr>
+<tr><td><code>tokenize</code></td><td>In JSONL, replace each selected string with an array of words and punctuation. CSV does not support this operation.</td></tr>
+<tr><td><code>dedup</code></td><td>Keep the first occurrence of each combination of selected values across all batches.</td></tr>
+<tr><td><code>minmax</code></td><td>Rescale each numeric field independently to [0, 1]. Constant fields become zero. All values must be finite.</td></tr>
+</tbody></table></div>
+<p class="tip"><strong>Operation order matters.</strong> Place <code>dedup</code> and <code>minmax</code> last, at most once each and in that order. For ML training, avoid fitting statistics to a dataset that includes validation or test records.</p>
+<h3>Prepare JSONL for text analysis</h3>
+<pre><code>format: jsonl
+input: sample.jsonl
+output: cleaned.jsonl
+steps:
+  - trim: [title]
+  - strip_html: [body]
+  - lowercase: [body]
+  - tokenize: [body]</code></pre>
+<p>Tokenization splits words and punctuation. For example, <code>"Hello!"</code> becomes <code>["hello","!"]</code> after lowercasing and tokenization. Use a model-specific tokenizer separately if you need vocabulary IDs.</p>
+</section>
+<section id="text">
+<h2>Text files</h2>
+<p>Each line is one record. Enable operations with <code>true</code> instead of a column list. Text supports the cleaning steps above, tokenization and deduplication. Tokenized lines use spaces between tokens.</p>
+<pre><code>format: text
+input: sample.txt
+output: cleaned.txt
+steps:
+  - strip_html: true
+  - normalize_whitespace: true
+  - lowercase: true
+  - drop_blank: true
+  - tokenize: true
+  - dedup: true</code></pre>
+</section>
+<section id="images">
+<h2>Image folders</h2>
+<p>Choose a folder of JPEG, PNG, WebP or BMP files. LANPrep scans subfolders and writes the first frame of each image as a PNG to a separate tree. For example, <code>photos/cats/01.jpg</code> becomes <code>resized/cats/01.jpg.png</code>.</p>
+<pre><code>format: images
+input: photos
+output: resized
+batch_rows: 2
+steps:
+  - auto_orient: true
+  - resize: {width: 224, height: 224}
+  - grayscale: true</code></pre>
+<p><code>auto_orient</code> follows EXIF orientation. <code>resize</code> stretches to the exact width and height. <code>grayscale</code> removes color. Use <code>flip_horizontal: true</code> to mirror each image.</p>
+<p>Keep the destination outside the source tree. Source and output images are limited to 32 megapixels. Keep individual files under 24 MiB to allow for encoding overhead. Resize dimensions must each be 1–8,192 pixels. Large PNG results may require smaller dimensions or fewer images per batch.</p>
+</section>
+<section id="connections">
+<h2>Wi-Fi and USB4</h2>
+<p>LANPrep uses IPv4 networks exposed by the operating system. Choose the adapter that connects your computers.</p>
+<ul>
+<li><strong>Wi-Fi.</strong> Connect all devices to the same private LAN. Guest networks may block peer connections.</li>
+<li><strong>Ethernet.</strong> For three or more computers, a switch and one Ethernet port or USB-to-Ethernet adapter per computer provide a straightforward setup.</li>
+<li><strong>USB4 or Thunderbolt.</strong> Connect compatible computers with a supported cable. Wait for a network adapter to appear, select it on the host and use its IPv4 address on the worker for a direct connection.</li>
+</ul>
+<p>Compatible Windows 11 PCs can create a <a href="https://learn.microsoft.com/windows-hardware/design/component-guidelines/usb4-interdomain-connections">USB4NET interface</a> with an address beginning <code>169.254.</code> LANPrep needs only IP connectivity. Windows file sharing can stay off.</p>
+<p class="tip"><strong>Cable safety.</strong> Never connect two PCs using a <a href="https://learn.microsoft.com/en-us/answers/questions/3892426/how-to-connect-two-pcs-with-a-usb-cable">passive USB-A to USB-A cable</a>. It can damage hardware. A USB-C connector alone does not guarantee host networking. Check the ports, controllers, drivers and cable before pairing.</p>
+</section>
+<section id="routing">
+<h2>Routing and relays</h2>
+<p>Use the routing buttons on the host or append a <code>network</code> block to a recipe. This example keeps all work on the same computer. Replace the loopback address with the host’s LAN address to accept remote workers.</p>
+<pre><code>network:
+  mode: auto
+  local: true
+  ips: [127.0.0.1]</code></pre>
+<p><code>local</code> controls whether the host processes batches. <code>ips</code> lists local addresses to listen on. Omit the entire block to use the app controls.</p>
+<div class="table"><table>
+<thead><tr><th>Mode</th><th>Route selection</th></tr></thead>
+<tbody>
+<tr><td><code>auto</code></td><td>Compare reachable routes using a short transfer probe. Measured speeds include network and application overhead.</td></tr>
+<tr><td><code>direct</code></td><td>Use only connections to the host. Entering the host’s IPv4 address manually also bypasses relay discovery.</td></tr>
+<tr><td><code>ring</code></td><td>Prefer a route through a forwarding worker when one is available. Fall back to a direct connection.</td></tr>
+</tbody></table></div>
+<h3>Connect a third computer through a worker</h3>
+<ol>
+<li>Connect host A to worker B. Put B and worker C on another reachable network. Confirm that each link has a usable IPv4 address.</li>
+<li>Start the job on A with <strong>Ring</strong> selected. Join from B with <strong>Allow forwarding</strong> enabled. B must be on trusted networks only.</li>
+<li>Join from C with the same key and a blank coordinator address. C can discover the relay on B. Check the route in <strong>Activity</strong>.</li>
+</ol>
+<p>Forwarding operates inside LANPrep. It neither bridges network adapters nor combines their bandwidth. A physical closed loop is optional and LANPrep does not verify that one exists. Extra hops can slow down transfers, so compare with <strong>Direct</strong> on a representative job.</p>
+</section>
+<section id="trust">
+<h2>Privacy and trust</h2>
+<p>Use a private network and computers you control. Each job uses a shared key for TLS 1.3 connections. Anyone with that key can receive data, submit results or impersonate another participant. Relays can read the batches they forward.</p>
+<ul>
+<li>Keep pairing keys out of screenshots, saved YAML and issue reports. Stop the job and start a fresh session if a key is exposed.</li>
+<li>Review imported paths, network settings and transformations before running. Do not process private data on machines you cannot trust.</li>
+<li>Leave forwarding off unless you need a relay. Forwarding can expose a service on multiple active interfaces.</li>
+<li>Keep space for temporary batches and merge files on the host. These local files can contain plaintext data. Treat output as data from every participating device. Spreadsheet apps may interpret untrusted CSV values as formulas.</li>
+</ul>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+<details><summary>The worker cannot find the host</summary><p>Confirm the job is still active and the current key is correct. Check that the host selected a LAN interface. After connecting a cable, click the refresh button beside <strong>Listen on</strong>. Enter its IPv4 address manually. For a network you trust, verify firewall rules for TCP 8942 on the host, UDP 5353 for mDNS discovery and TCP 8943 on forwarding workers. Keep firewalls enabled and avoid internet port forwarding.</p></details>
+<details><summary>The host waits or progress stalls</summary><p>Join a worker if local processing is off. After a worker disconnects, wait for the batch lease to expire with another worker available. If batches repeatedly time out, reduce <code>batch_rows</code> or increase <code>lease_seconds</code> in the next job.</p></details>
+<details><summary>My output already exists</summary><p>Use <strong>Choose output</strong> and give the job a fresh destination. For images, edit the output folder name in YAML if a previous run already created it. Its parent folder must exist.</p></details>
+<details><summary>Results exceed the transfer limit</summary><p>Reduce <code>batch_rows</code> first. If one record alone exceeds 32 MiB after encoding, shrink the source or reduce the requested image dimensions. Image encoding adds overhead.</p></details>
+<details><summary>Processing is slower with more devices</summary><p>Compare the same input with a local run. Simple CSV transformations can take less time than network transfers. Use a faster link, try larger batches or stay local. The host still handles the final merge and global steps.</p></details>
+<details><summary>I closed the app window during a job</summary><p>Launch LANPrep again on the same device to reopen the active session. Closing the window can leave the local service running. Use <strong>Stop job</strong> or <strong>Quit LANPrep</strong> when you intend to end the session.</p></details>
+<details><summary>Can I resume a stopped job?</summary><p>Session state is temporary. Keep the host running for the duration of the job. Restart from the YAML if the host shuts down. Worker reassignment applies only while the host session is active.</p></details>
+</section>
+<section id="source">
+<h2>Run from source</h2>
+<p>Use Python 3.14 with Tk and TLS pre-shared key support. In PowerShell, clone the repository and start an isolated environment.</p>
+<pre><code>git clone https://github.com/BroCoder007/LANPrep.git
+cd LANPrep
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py</code></pre>
+<p>Open <a href="https://github.com/BroCoder007/LANPrep/issues">an issue on GitHub</a> with the app version, network setup, anonymized recipe and reproduction steps. Remove keys, private paths and dataset contents first.</p>
+</section>
+<footer><span>LANPrep documentation</span><a href="#overview">Back to top ↑</a></footer>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+<b>Hello</b>,   world!
+HELLO, World!
+
+Two   apples &amp;   a pear.

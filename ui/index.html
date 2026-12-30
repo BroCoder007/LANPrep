@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LANPrep</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="container top">
+    <div class="brand"><img src="/logo.svg" alt="" width="34" height="34"> LANPrep</div>
+    <nav aria-label="Workspace">
+      <button id="host-tab" aria-current="page"><i data-icon="host"></i>Host a job</button>
+      <button id="worker-tab"><i data-icon="plug"></i>Join a job</button>
+      <button id="monitor-tab" hidden><i data-icon="activity"></i>Activity</button>
+    </nav>
+    <div class="machine"><i data-icon="monitor"></i><span id="device">This computer</span></div>
+    <a href="https://brocoder007.github.io/LANPrep/" target="_blank" rel="noopener noreferrer" class="icon help" aria-label="Documentation" title="Documentation"><i data-icon="book"></i></a>
+    <button class="icon" id="quit" aria-label="Quit LANPrep" title="Quit LANPrep"><i data-icon="power"></i></button>
+  </div>
+</header>
+<main class="container">
+  <div id="notice" role="alert" hidden><i data-icon="warning"></i><div id="notice-text"></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-icon="close"></i></button></div>
+  <section id="host">
+    <div class="title">
+      <div><h1>New job</h1><p>Prepare data on this computer or share the work across your network.</p></div>
+      <button id="sample" class="secondary"><i data-icon="flask"></i>Load sample</button>
+    </div>
+    <div class="grid">
+      <section class="card pipeline">
+        <div class="row">
+          <h2><i data-icon="layers"></i>Pipeline</h2>
+          <div class="actions">
+            <button id="import" class="ghost" title="Open a YAML pipeline"><i data-icon="upload"></i>Import YAML</button>
+            <button id="save" class="ghost"><i data-icon="save"></i>Save YAML</button>
+          </div>
+        </div>
+        <div id="formats" aria-label="Starter templates" class="formats">
+          <button data-type="csv"><i data-icon="table"></i>CSV</button>
+          <button data-type="jsonl"><i data-icon="code"></i>JSONL</button>
+          <button data-type="text"><i data-icon="text"></i>Text</button>
+          <button data-type="images"><i data-icon="image"></i>Images</button>
+        </div>
+        <div class="source">
+          <div class="row toolbar">
+            <span><i data-icon="code"></i>YAML editor</span>
+            <div class="actions">
+              <button id="input" class="ghost"><i data-icon="folder"></i>Choose input</button>
+              <button id="output" class="ghost"><i data-icon="save"></i>Choose output</button>
+            </div>
+          </div>
+          <div id="editor">
+            <pre id="lines" aria-hidden="true"></pre>
+            <pre id="highlight" aria-hidden="true"></pre>
+            <textarea id="yaml" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="YAML editor" wrap="off"></textarea>
+          </div>
+        </div>
+        <small id="image-note" hidden>Choose an output parent folder. LANPrep adds a new “processed” folder inside it.</small>
+        <div class="base"><i data-icon="folder"></i><span id="base" dir="auto"></span></div>
+        <div class="row validate">
+          <span id="valid-text" role="status">Check paths and steps before running.</span>
+          <button id="validate" class="secondary"><i data-icon="check"></i>Validate</button>
+        </div>
+      </section>
+      <section class="card setup">
+        <div class="banner">
+          <h2><i data-icon="network"></i>Network</h2>
+          <img src="/mesh.svg" alt="">
+        </div>
+        <div class="pad">
+          <div class="row"><div class="actions"><h3>Listen on</h3><button class="icon" id="refresh" aria-label="Refresh network interfaces" title="Refresh network interfaces"><i data-icon="refresh"></i></button></div><span id="scope" class="badge"></span></div>
+          <div id="ifaces"></div>
+          <h3>Routing</h3>
+          <div class="modes" role="group" aria-label="Routing">
+            <button data-mode="auto" aria-pressed="true">Auto</button>
+            <button data-mode="ring" aria-pressed="false">Ring</button>
+            <button data-mode="direct" aria-pressed="false">Direct</button>
+          </div>
+          <small id="route-tip"></small>
+          <label class="switch"><input type="checkbox" id="local" checked><span>Process on this device</span></label>
+          <small id="network-note" hidden>Network options in your YAML override matching settings above.</small>
+          <button class="primary" id="start"><i data-icon="play"></i>Start job</button>
+        </div>
+      </section>
+    </div>
+  </section>
+  <section id="worker" hidden>
+    <div class="title"><div><h1>Join a job</h1><p>Use this computer to help process batches from a trusted host.</p></div></div>
+    <div class="grid">
+      <form class="card" id="join-form">
+        <h2><i data-icon="plug"></i>Connection</h2>
+        <label class="field">Device name<input id="name" type="text" required maxlength="64" autocomplete="off"></label>
+        <label class="field">Pairing key<input id="key" type="password" required placeholder="Paste the key from the host" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Coordinator address (optional)<input id="address" type="text" placeholder="Automatic discovery" autocomplete="off" spellcheck="false"></label>
+        <small>Enter the host’s IPv4 address if discovery is unavailable.</small>
+        <label class="switch"><input type="checkbox" id="relay"><span>Allow forwarding</span></label>
+        <small>Use this computer as a relay for other workers on trusted networks.</small>
+        <button id="join" class="primary"><i data-icon="plug"></i>Join job</button>
+      </form>
+      <section class="card setup">
+        <div class="banner"><h2>Pair devices</h2><img src="/mesh.svg" alt=""></div>
+        <ol>
+          <li>On the host, select a network interface that this device can reach.</li>
+          <li>Start the job and choose <strong>Copy key</strong> on the activity screen.</li>
+          <li>Share the key privately and paste it here. Keep LANPrep open while the job runs.</li>
+        </ol>
+        <div class="pad"><small>Anyone with the key can receive batches and submit results. Only join jobs you trust.</small></div>
+      </section>
+    </div>
+  </section>
+  <section id="monitor" hidden>
+    <div class="title">
+      <div><h1 id="job-title">Job activity</h1><p id="message" role="status"></p></div>
+      <button id="stop" class="secondary danger">Stop job</button>
+      <button id="back" class="secondary" hidden>Back to setup</button>
+    </div>
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <div class="row"><h2><i data-icon="activity"></i>Progress</h2><span id="status" class="badge"></span></div>
+          <div class="metrics">
+            <div><span id="batches">0</span>Batches</div>
+            <div><span id="records">0</span>Input records</div>
+            <div><span id="elapsed">0:00</span>Elapsed</div>
+          </div>
+          <progress aria-label="Batches completed" id="progress"></progress>
+          <small id="partial"></small>
+          <div id="result" hidden>
+            <h3 id="written"></h3>
+            <p id="destination"></p>
+            <button id="reveal" class="secondary"><i data-icon="folder"></i>Open output folder</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="row"><h2><i data-icon="network"></i><span id="table-title">Workers</span></h2><span id="count"></span></div>
+          <div id="devices"></div>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="card setup" id="pair">
+          <div class="banner"><h2>Pair workers</h2><img src="/mesh.svg" alt=""></div>
+          <div class="pad">
+            <small id="pair-help"></small>
+            <div id="addresses"></div><button class="secondary" id="resume" hidden>Start now</button>
+            <div class="row">
+              <label for="pair-key">Pairing key</label>
+              <button id="copy" class="ghost"><i data-icon="copy"></i>Copy key</button>
+            </div>
+            <div class="row secret">
+              <input id="pair-key" type="password" readonly autocomplete="off">
+              <button class="icon" id="show" aria-label="Show key" aria-pressed="false" title="Show key"><i data-icon="eye"></i></button>
+            </div>
+          </div>
+        </section>
+        <section class="card">
+          <h2><i data-icon="list"></i>Activity log</h2>
+          <div id="events"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+  <footer><span id="version"></span><span id="connection"></span></footer>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="prompt"></h2><p id="explain"></p>
+    <div class="actions">
+      <button value="cancel" class="secondary" autofocus>Cancel</button>
+      <button value="ok" id="proceed" class="primary">Continue</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

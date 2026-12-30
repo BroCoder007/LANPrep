@@ -1,0 +1,10 @@
+format: text
+input: sample.txt
+output: cleaned.txt
+steps:
+  - strip_html: true
+  - normalize_whitespace: true
+  - lowercase: true
+  - drop_blank: true
+  - tokenize: true
+  - dedup: true

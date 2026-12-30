@@ -1,0 +1,8 @@
+format: jsonl
+input: sample.jsonl
+output: cleaned.jsonl
+steps:
+  - trim: [title]
+  - strip_html: [body]
+  - lowercase: [body]
+  - tokenize: [body]

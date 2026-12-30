@@ -1,0 +1,8 @@
+format: images
+input: photos
+output: resized
+batch_rows: 2
+steps:
+  - auto_orient: true
+  - resize: {width: 224, height: 224}
+  - grayscale: true

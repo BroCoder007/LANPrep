@@ -1,0 +1,11 @@
+format: csv
+input: sample.csv
+output: cleaned.csv
+batch_rows: 2
+lease_seconds: 120
+steps:
+  - trim: [name, city]
+  - lowercase: [city]
+  - drop_blank: [name]
+  - dedup: [id]
+  - minmax: [score]
